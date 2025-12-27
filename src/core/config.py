@@ -1,4 +1,6 @@
 """
+config.py - тут собираются и передаются далее все переменные проекта.
+
 pydantic-settings — это отдельная библиотека-расширение для Pydantic, предназначенная
 для управления конфигурациями и настройками приложения.
 
@@ -36,6 +38,13 @@ class Settings(BaseSettings):
     DB_PASSWORD: str
     DB_NAME: str = 'postgres'
 
+    # Пул соединений (connection pool)
+    DB_POOL_SIZE: int = 5  # Базовое кол-во соединений в пуле
+    DB_MAX_OVERFLOW: int = 10  # Макс доп. соединения сверх pool_size
+    DB_POOL_TIMEOUT: int = 30  # Ждать свободное соединение ... секунд, потом ошибка
+    DB_POOL_RECYCLE: int = 1800  # Пересоздавать соединения каждые 30 мин
+    DB_POOL_PRE_PING: bool = True  # Проверять соединение перед использованием
+
     # JWT
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
@@ -52,7 +61,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def assemble_db_url(self):
-        # Собираем строку подключения после того, как все поля загружены
+        """
+        # Собираем строку подключения после того, как все поля загружены:
+
+            Формат строки подключения “postgresql+asyncpg://...” кроме переменных содержит:
+                - Драйвер базы данных:
+                    часть до “+” указывает SQLAlchemy, с какой СУБД мы работаем.
+                - Асинхронный драйвер-адаптер:
+                    часть после “+” сообщает SQLAlchemy, что нужно использовать этот Python-драйвер для подключения.
+        """
         self.DATABASE_URL = (
             f"postgresql+asyncpg://"
             f"{self.DB_USER}:{self.DB_PASSWORD}@"
